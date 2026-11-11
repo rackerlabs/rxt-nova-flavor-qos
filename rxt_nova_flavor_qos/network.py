@@ -43,8 +43,10 @@ class FlavorQosNeutronAPI(neutron.API):
                 "instance %(instance_uuid)s migration %(migration_uuid)s; "
                 "continuing with stock Nova behavior",
                 {
-                    "instance_uuid": getattr(instance, "uuid", None),
-                    "migration_uuid": getattr(migration, "uuid", None),
+                    "instance_uuid": self._get_loaded_attr(
+                        instance, "uuid"),
+                    "migration_uuid": self._get_loaded_attr(
+                        migration, "uuid"),
                 },
                 instance=instance,
             )
@@ -52,8 +54,10 @@ class FlavorQosNeutronAPI(neutron.API):
         return result
 
     def _publish_target_flavor(self, context, instance, migration):
-        old_type_id = getattr(migration, "old_instance_type_id", None)
-        new_type_id = getattr(migration, "new_instance_type_id", None)
+        old_type_id = self._get_loaded_attr(
+            migration, "old_instance_type_id")
+        new_type_id = self._get_loaded_attr(
+            migration, "new_instance_type_id")
         if old_type_id == new_type_id:
             return
 
@@ -140,8 +144,23 @@ class FlavorQosNeutronAPI(neutron.API):
         return str(flavor_id).strip()
 
     @staticmethod
-    def _get_migration_uuid(migration):
-        migration_uuid = getattr(migration, "uuid", None)
+    def _get_loaded_attr(obj, name, default=None):
+        """Read an OVO field without triggering unsupported lazy loading."""
+        is_set = getattr(obj, "obj_attr_is_set", None)
+        if is_set is not None:
+            try:
+                if not is_set(name):
+                    return default
+            except Exception:
+                return default
+        try:
+            return getattr(obj, name, default)
+        except (AttributeError, NotImplementedError):
+            return default
+
+    @classmethod
+    def _get_migration_uuid(cls, migration):
+        migration_uuid = cls._get_loaded_attr(migration, "uuid")
         migration_uuid = (str(migration_uuid).strip()
                           if migration_uuid is not None else "")
         if not uuidutils.is_uuid_like(migration_uuid):
