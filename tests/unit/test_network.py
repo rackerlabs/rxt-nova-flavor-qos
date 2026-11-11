@@ -120,6 +120,28 @@ class FlavorQosNeutronAPITestCase(unittest.TestCase):
         parent.assert_called_once()
         client_factory.assert_not_called()
 
+    def test_unloaded_migration_uuid_is_fail_open(self):
+        class UnloadedUuidMigration:
+            old_instance_type_id = 1
+            new_instance_type_id = 2
+
+            @staticmethod
+            def obj_attr_is_set(name):
+                return name in {
+                    "old_instance_type_id", "new_instance_type_id"}
+
+            @property
+            def uuid(self):
+                raise NotImplementedError
+
+        self.migration = UnloadedUuidMigration()
+
+        result, parent, client_factory = self._finish()
+
+        self.assertEqual("parent-result", result)
+        parent.assert_called_once()
+        client_factory.assert_not_called()
+
     def test_current_marker_is_not_rewritten(self):
         self.client.list_ports.return_value = {
             "ports": [{
